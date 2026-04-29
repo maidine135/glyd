@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+  <title>Glyd — MVP</title>
+
+  <!-- Police Inter pour un rendu plus crisp -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <!-- Tailwind via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            ink:     '#0a0a0a',
+            primary: '#0071E3',
+            smart:   '#5E5CE6',
+            soft:    '#f5f5f7',
+            line:    '#e5e5ea',
+            // Dark mode palette
+            'dk-bg':   '#0b0b10',
+            'dk-card': '#1a1a22',
+            'dk-line': '#2a2a35',
+            'dk-text': '#f5f5f7',
+            'dk-mute': '#8e8e93',
+          },
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      letter-spacing: -0.01em;
+    }
+    h1, h2, h3 { letter-spacing: -0.025em; }
+
+    .screen        { min-height: calc(100vh - 64px); }
+    .hidden-screen { display: none !important; }
+
+    /* Smooth slide-up transition entre écrans */
+    .anim-in {
+      animation: slideUp .35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    /* Micro-interactions sur boutons */
+    button, .clickable { transition: all .15s ease-out; }
+    button:active, .clickable:active { transform: scale(0.97); }
+
+    /* Cards hover */
+    .card-hover { transition: all .2s ease; }
+    .card-hover:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.08); }
+
+    input { background: transparent; }
+    input::placeholder { color: #9ca3af; }
+
+    /* Scrollbar plus discrète */
+    ::-webkit-scrollbar { width: 0; }
+
+    /* Autocomplétion villes (API gouv) */
+    .autocomplete-list {
+      position: absolute; top: 100%; left: 0; right: 0;
+      background: white; border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+      margin-top: 6px; z-index: 50;
+      overflow: hidden; max-height: 220px; overflow-y: auto;
+    }
+    .dark .autocomplete-list {
+      background: #1a1a22; border: 1px solid #2a2a35;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    }
+    .autocomplete-item {
+      padding: 10px 14px; cursor: pointer;
+      border-bottom: 1px solid #e5e5ea;
+      font-size: 13px; font-weight: 500;
+    }
+    .dark .autocomplete-item { border-color: #2a2a35; }
+    .autocomplete-item:last-child { border-bottom: none; }
+    .autocomplete-item:hover { background: #f5f5f7; }
+    .dark .autocomplete-item:hover { background: #0b0b10; }
+    .autocomplete-item .ctx { font-size: 11px; color: #8e8e93; font-weight: 400; }
+  </style>
+</head>
+
+<body class="bg-soft dark:bg-dk-bg text-ink dark:text-dk-text transition-colors duration-300">
+
+<!-- ================================================================ -->
+<!-- HEADER FIXE — Logo + Dark Mode Toggle                             -->
+<!-- ================================================================ -->
+<header class="sticky top-0 z-30 bg-soft/80 dark:bg-dk-bg/80 backdrop-blur-lg border-b border-line dark:border-dk-line">
+  <div class="max-w-md mx-auto px-6 py-3 flex items-center justify-between">
+    <!-- Logo SVG Glyd -->
+    <div class="flex items-center gap-2">
+      <svg viewBox="0 0 24 24" class="w-6 h-6 text-primary" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M21 8 A9 9 0 1 0 12 21 L12 14 L18 14"
+              stroke="currentColor" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="text-lg font-extrabold tracking-tight">Glyd</span>
+    </div>
+    <!-- Toggle dark mode -->
+    <button onclick="toggleDarkMode()" id="dark-toggle" class="w-9 h-9 rounded-full bg-white dark:bg-dk-card border border-line dark:border-dk-line flex items-center justify-center text-base">
+      <span id="dark-icon">🌙</span>
+    </button>
+  </div>
+</header>
+
+<!-- ================================================================ -->
+<!-- MAIN CONTAINER                                                    -->
+<!-- ================================================================ -->
+<main class="max-w-md mx-auto pb-24">
+
+  <!-- ============================================================ -->
+  <!-- ÉCRAN 1 · ACCUEIL                                              -->
+  <!-- ============================================================ -->
+  <section id="screen-home" class="screen p-6 anim-in">
+    <h1 class="text-3xl font-extrabold mt-4 leading-tight">
+      Bonjour Léa.<br>
+      Où <span class="text-primary">t'emmène-t-on</span> ?
+    </h1>
+
+    <div class="mt-6 bg-white dark:bg-dk-card rounded-2xl p-4 shadow-sm border border-transparent dark:border-dk-line">
+      <div class="flex items-center gap-3 py-3 border-b border-line dark:border-dk-line">
+        <div class="w-2.5 h-2.5 rounded-full bg-green-500"></div>
+        <div class="flex-1">
+          <div class="text-[10px] uppercase tracking-wider text-gray-500 dark:text-dk-mute font-semibold">Départ</div>
+          <div class="text-sm font-semibold">Ma position</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-3 py-3">
+        <div class="w-2.5 h-2.5 rounded-sm bg-primary"></div>
+        <div class="flex-1">
+          <div class="text-[10px] uppercase tracking-wider text-gray-500 dark:text-dk-mute font-semibold">Destination</div>
+          <div class="text-sm text-gray-400 dark:text-dk-mute">Où allez-vous ?</div>
+        </div>
+      </div>
+    </div>
+
+    <button onclick="goToSearch()" class="w-full bg-ink dark:bg-primary text-white py-4 rounded-2xl mt-5 font-semibold text-sm shadow-lg shadow-ink/20 dark:shadow-primary/30">
+      Planifier mon trajet
+    </button>
+
+    <!-- Récents -->
+    <div class="mt-7">
+      <div class="text-xs font-bold text-gray-500 dark:text-dk-mute uppercase tracking-wider mb-3">Récents</div>
+      <div class="space-y-2">
+        <div class="bg-white dark:bg-dk-card rounded-xl p-3 flex items-center gap-3 cursor-pointer card-hover border border-transparent dark:border-dk-line" onclick="quickSearch('Paris', 'Marseille')">
+          <div class="w-9 h-9 bg-blue-100 dark:bg-primary/20 rounded-lg flex items-center justify-center text-base">🚄</div>
+          <div class="flex-1">
+            <div class="text-sm font-semibold">Paris → Marseille</div>
+            <div class="text-xs text-gray-500 dark:text-dk-mute">Il y a 2 jours · 3h30 · 49 €</div>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-dk-card rounded-xl p-3 flex items-center gap-3 cursor-pointer card-hover border border-transparent dark:border-dk-line" onclick="quickSearch('Lyon', 'Grenoble')">
+          <div class="w-9 h-9 bg-blue-100 dark:bg-primary/20 rounded-lg flex items-center justify-center text-base">🚍</div>
+          <div class="flex-1">
+            <div class="text-sm font-semibold">Lyon → Grenoble</div>
+            <div class="text-xs text-gray-500 dark:text-dk-mute">La semaine dernière · 1h30 · 12 €</div>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-dk-card rounded-xl p-3 flex items-center gap-3 cursor-pointer card-hover border border-transparent dark:border-dk-line" onclick="quickSearch('Paris', 'Bordeaux')">
+          <div class="w-9 h-9 bg-blue-100 dark:bg-primary/20 rounded-lg flex items-center justify-center text-base">🚗</div>
+          <div class="flex-1">
+            <div class="text-sm font-semibold">Paris → Bordeaux</div>
+            <div class="text-xs text-gray-500 dark:text-dk-mute">Il y a 3 semaines · 2h10 · 22 €</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stat carbone (touche écolo) -->
+    <div class="mt-6 bg-gradient-to-br from-green-50 to-white dark:from-green-900/30 dark:to-dk-card rounded-2xl p-4 border border-green-100 dark:border-green-900/50">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 bg-green-500 rounded-xl flex items-center justify-center text-white text-lg">🌱</div>
+        <div class="flex-1">
+          <div class="text-sm font-bold">12 kg de CO₂ économisés ce mois</div>
+          <div class="text-xs text-gray-600 dark:text-dk-mute">Bravo — l'équivalent de 60 km en voiture</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <!-- ÉCRAN 2 · RECHERCHE                                            -->
+  <!-- ============================================================ -->
+  <section id="screen-search" class="screen p-6 hidden-screen">
+    <div class="flex items-center gap-3 pt-2 mb-5">
+      <button onclick="goToHome()" class="w-9 h-9 rounded-full bg-white dark:bg-dk-card shadow-sm border border-line dark:border-dk-line flex items-center justify-center text-lg leading-none">‹</button>
+      <span class="font-bold">Nouveau trajet</span>
+    </div>
+
+    <div class="bg-white dark:bg-dk-card rounded-2xl p-5 shadow-sm border border-transparent dark:border-dk-line">
+      <div class="flex items-center gap-3 py-2">
+        <div class="w-2.5 h-2.5 rounded-full bg-green-500"></div>
+        <div class="flex-1 relative">
+          <div class="text-[10px] uppercase tracking-wider text-gray-500 dark:text-dk-mute font-semibold">Départ</div>
+          <input id="from" type="text" value="Paris" class="w-full text-base font-semibold focus:outline-none" placeholder="Ville de départ" autocomplete="off">
+          <div id="from-suggestions" class="autocomplete-list hidden"></div>
+        </div>
+      </div>
+      <div class="border-t border-line dark:border-dk-line my-1"></div>
+      <div class="flex items-center gap-3 py-2">
+        <div class="w-2.5 h-2.5 rounded-sm bg-primary"></div>
+        <div class="flex-1 relative">
+          <div class="text-[10px] uppercase tracking-wider text-gray-500 dark:text-dk-mute font-semibold">Destination</div>
+          <input id="to" type="text" value="Marseille" class="w-full text-base font-semibold focus:outline-none" placeholder="Ville d'arrivée" autocomplete="off">
+          <div id="to-suggestions" class="autocomplete-list hidden"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Vraies dates / heures -->
+    <div class="bg-white dark:bg-dk-card rounded-2xl p-4 shadow-sm mt-4 border border-transparent dark:border-dk-line">
+      <div class="flex justify-between items-center py-2">
+        <span class="text-sm text-gray-500 dark:text-dk-mute">📅 Date</span>
+        <input id="date" type="date" class="text-sm font-semibold bg-transparent text-right focus:outline-none">
+      </div>
+      <div class="border-t border-line dark:border-dk-line my-1"></div>
+      <div class="flex justify-between items-center py-2">
+        <span class="text-sm text-gray-500 dark:text-dk-mute">⏰ Heure</span>
+        <input id="time" type="time" value="14:00" class="text-sm font-semibold bg-transparent text-right focus:outline-none">
+      </div>
+      <div class="border-t border-line dark:border-dk-line my-1"></div>
+      <div class="flex justify-between items-center py-2">
+        <span class="text-sm text-gray-500 dark:text-dk-mute">👤 Voyageurs</span>
+        <select id="travelers" class="text-sm font-semibold bg-transparent text-right focus:outline-none">
+          <option>1 adulte</option>
+          <option>2 adultes</option>
+          <option>3 adultes</option>
+          <option>4 adultes</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="mt-5">
+      <div class="text-xs font-bold text-gray-500 dark:text-dk-mute uppercase tracking-wider mb-2">Priorité</div>
+      <div class="flex gap-2 flex-wrap">
+        <button data-priority="cheap" onclick="setPriority('cheap')" class="priority-chip py-2 px-4 rounded-full bg-white dark:bg-dk-card border border-line dark:border-dk-line text-xs font-semibold">💸 Économique</button>
+        <button data-priority="fast"  onclick="setPriority('fast')"  class="priority-chip py-2 px-4 rounded-full bg-white dark:bg-dk-card border border-line dark:border-dk-line text-xs font-semibold">⚡ Rapide</button>
+        <button data-priority="smart" onclick="setPriority('smart')" class="priority-chip py-2 px-4 rounded-full bg-ink dark:bg-primary text-white text-xs font-semibold">🧠 Intelligent</button>
+      </div>
+    </div>
+
+    <button onclick="searchJourneys()" class="w-full bg-ink dark:bg-primary text-white py-4 rounded-2xl mt-6 font-semibold text-sm shadow-lg shadow-ink/20 dark:shadow-primary/30">
+      Rechercher les trajets
+    </button>
+  </section>
+
+  <!-- ============================================================ -->
+  <!-- ÉCRAN 3 · RÉSULTATS                                            -->
+  <!-- ============================================================ -->
+  <section id="screen-results" class="screen p-6 hidden-screen">
+    <div class="flex items-center gap-3 pt-2 mb-3">
+      <button onclick="goToSearch()" class="w-9 h-9 rounded-full bg-white dark:bg-dk-card shadow-sm border border-line dark:border-dk-line flex items-center justify-center text-lg leading-none">‹</button>
+      <span class="font-bold text-sm">Résultats</span>
+    </div>
+    <h2 id="result-route" class="text-xl font-extrabold">Paris → Marseille</h2>
+    <div id="result-meta" class="text-sm text-gray-500 dark:text-dk-mute"></div>
+
+    <div class="flex gap-1.5 mt-4 mb-3">
+      <button data-tab="cheap" onclick="setTab('cheap')" class="filter-tab flex-1 py-2 text-xs font-bold rounded-lg bg-white dark:bg-dk-card border border-line dark:border-dk-line">💸 Cheap</button>
+      <button data-tab="fast"  onclick="setTab('fast')"  class="filter-tab flex-1 py-2 text-xs font-bold rounded-lg bg-white dark:bg-dk-card border border-line dark:border-dk-line">⚡ Fast</button>
+      <button data-tab="smart" onclick="setTab('smart')" class="filter-tab flex-1 py-2 text-xs font-bold rounded-lg bg-ink dark:bg-primary text-white">🧠 Smart</button>
+    </div>
+
+    <div id="results-list" class="space-y-3"></div>
+    <div id="no-results" class="hidden text-center py-12 text-gray-500 dark:text-dk-mute text-sm">
+      Aucun trajet trouvé pour cette route.<br>
+      <span class="text-xs">Essaye Paris → Marseille, Paris → Lyon, ou Paris → Bordeaux.</span>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <!-- ÉCRAN 4 · PROFIL                                               -->
+  <!-- ============================================================ -->
+  <section id="screen-profile" class="screen p-6 hidden-screen">
+    <h2 class="text-2xl font-extrabold mt-4">Profil</h2>
+
+    <!-- Avatar + identité -->
+    <div class="bg-white dark:bg-dk-card rounded-2xl p-5 shadow-sm mt-4 border border-transparent dark:border-dk-line">
+      <div class="flex items-center gap-4">
+        <div class="w-16 h-16 rounded-full bg-gradient-to-br from-primary to-smart text-white flex items-center justify-center text-2xl font-bold">L</div>
+        <div class="flex-1">
+          <div class="text-lg font-bold">Léa Martin</div>
+          <div class="text-sm text-gray-500 dark:text-dk-mute">lea.martin@email.com</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="grid grid-cols-3 gap-2 mt-4">
+      <div class="bg-white dark:bg-dk-card rounded-xl p-3 text-center border border-transparent dark:border-dk-line">
+        <div class="text-xl font-extrabold text-primary">12</div>
+        <div class="text-[10px] uppercase text-gray-500 dark:text-dk-mute font-semibold mt-1">Trajets / mois</div>
+      </div>
+      <div class="bg-white dark:bg-dk-card rounded-xl p-3 text-center border border-transparent dark:border-dk-line">
+        <div class="text-xl font-extrabold text-primary">2 840</div>
+        <div class="text-[10px] uppercase text-gray-500 dark:text-dk-mute font-semibold mt-1">km parcourus</div>
+      </div>
+      <div class="bg-white dark:bg-dk-card rounded-xl p-3 text-center border border-transparent dark:border-dk-line">
+        <div class="text-xl font-extrabold text-green-600">142</div>
+        <div class="text-[10px] uppercase text-gray-500 dark:text-dk-mute font-semibold mt-1">kg CO₂ évités</div>
+      </div>
+    </div>
+
+    <!-- Glyd+ Premium -->
+    <div class="mt-4 bg-gradient-to-br from-smart to-primary text-white rounded-2xl p-5 shadow-lg shadow-smart/30">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-xs font-bold uppercase tracking-wider opacity-80">Glyd+ Premium</div>
+          <div class="text-lg font-bold mt-1">Passe en illimité</div>
+          <div class="text-xs opacity-90 mt-1">Alertes prix · Pas de pub · IA avancée</div>
+        </div>
+        <div class="text-2xl">✨</div>
+      </div>
+      <button class="w-full bg-white text-ink mt-4 py-3 rounded-xl text-sm font-bold">
+        Essai gratuit 30 jours · 2,99 €/mois
+      </button>
+    </div>
+
+    <!-- Réglages -->
+    <div class="mt-4 bg-white dark:bg-dk-card rounded-2xl shadow-sm overflow-hidden border border-transparent dark:border-dk-line">
+      <div class="px-5 py-4 flex items-center justify-between border-b border-line dark:border-dk-line clickable cursor-pointer">
+        <span class="text-sm font-medium">⚙️ Préférences</span>
+        <span class="text-gray-400">›</span>
+      </div>
+      <div class="px-5 py-4 flex items-center justify-between border-b border-line dark:border-dk-line clickable cursor-pointer">
+        <span class="text-sm font-medium">🔔 Notifications</span>
+        <span class="text-gray-400">›</span>
+      </div>
+      <div class="px-5 py-4 flex items-center justify-between border-b border-line dark:border-dk-line clickable cursor-pointer">
+        <span class="text-sm font-medium">💳 Paiements</span>
+        <span class="text-gray-400">›</span>
+      </div>
+      <div class="px-5 py-4 flex items-center justify-between clickable cursor-pointer">
+        <span class="text-sm font-medium">❓ Aide & Support</span>
+        <span class="text-gray-400">›</span>
+      </div>
+    </div>
+
+    <button class="w-full text-red-500 mt-6 py-3 font-semibold text-sm">Se déconnecter</button>
+    <div class="text-center text-xs text-gray-400 dark:text-dk-mute mt-4">Glyd v0.2 · MVP</div>
+  </section>
+
+</main>
+
+<!-- ================================================================ -->
+<!-- BOTTOM NAV — Accueil / Profil                                     -->
+<!-- ================================================================ -->
+<nav class="fixed bottom-0 left-0 right-0 z-30 bg-white/80 dark:bg-dk-card/80 backdrop-blur-lg border-t border-line dark:border-dk-line">
+  <div class="max-w-md mx-auto flex">
+    <button onclick="goToHome()" id="nav-home" class="flex-1 py-3 flex flex-col items-center gap-0.5">
+      <span class="text-xl">🏠</span>
+      <span class="text-[10px] font-semibold">Accueil</span>
+    </button>
+    <button onclick="goToProfile()" id="nav-profile" class="flex-1 py-3 flex flex-col items-center gap-0.5">
+      <span class="text-xl">👤</span>
+      <span class="text-[10px] font-semibold">Profil</span>
+    </button>
+  </div>
+</nav>
+
+<!-- ================================================================ -->
+<!-- LOGIQUE GLYD                                                      -->
+<!-- ================================================================ -->
+<script>
+
+// ============================================================
+// MOCK DATA — 14 trajets sur 4 routes
+// ============================================================
+const allJourneys = [
+  // === Paris → Marseille ===
+  { from:'Paris', to:'Marseille', modes:['🚕 Taxi','🚄 TGV','🚗 Covoit'], priceEUR:54,  durationMin:235, transfers:2, comfort:4 },
+  { from:'Paris', to:'Marseille', modes:['🚍 Flixbus','🚗 Covoit'],        priceEUR:19,  durationMin:560, transfers:1, comfort:2 },
+  { from:'Paris', to:'Marseille', modes:['🚕 VTC','✈️ Avion','🚕 VTC'],     priceEUR:189, durationMin:165, transfers:2, comfort:5 },
+  { from:'Paris', to:'Marseille', modes:['🚄 TGV'],                         priceEUR:79,  durationMin:200, transfers:0, comfort:4 },
+  // === Paris → Lyon ===
+  { from:'Paris', to:'Lyon',      modes:['🚄 TGV'],                         priceEUR:45,  durationMin:120, transfers:0, comfort:4 },
+  { from:'Paris', to:'Lyon',      modes:['🚄 OUIGO'],                       priceEUR:25,  durationMin:140, transfers:0, comfort:3 },
+  { from:'Paris', to:'Lyon',      modes:['🚍 BlaBlaBus'],                   priceEUR:12,  durationMin:380, transfers:0, comfort:2 },
+  { from:'Paris', to:'Lyon',      modes:['🚗 Covoit'],                      priceEUR:18,  durationMin:280, transfers:0, comfort:3 },
+  // === Paris → Bordeaux ===
+  { from:'Paris', to:'Bordeaux',  modes:['🚄 TGV'],                         priceEUR:65,  durationMin:135, transfers:0, comfort:4 },
+  { from:'Paris', to:'Bordeaux',  modes:['✈️ Avion'],                       priceEUR:99,  durationMin:75,  transfers:0, comfort:5 },
+  { from:'Paris', to:'Bordeaux',  modes:['🚍 Flixbus'],                     priceEUR:22,  durationMin:480, transfers:0, comfort:2 },
+  { from:'Paris', to:'Bordeaux',  modes:['🚗 Covoit','🚄 TGV'],             priceEUR:42,  durationMin:180, transfers:1, comfort:3 },
+  // === Lyon → Grenoble ===
+  { from:'Lyon',  to:'Grenoble',  modes:['🚄 TER'],                         priceEUR:14,  durationMin:90,  transfers:0, comfort:3 },
+  { from:'Lyon',  to:'Grenoble',  modes:['🚍 Flixbus'],                     priceEUR:8,   durationMin:110, transfers:0, comfort:2 },
+];
+
+// ============================================================
+// PARTNER URLS — pour la redirection (s'ouvre dans un nouvel onglet)
+// ============================================================
+const partnerUrls = {
+  '🚄 TGV':       'https://www.sncf-connect.com/',
+  '🚄 OUIGO':     'https://www.ouigo.com/',
+  '🚄 TER':       'https://www.sncf-connect.com/',
+  '🚍 Flixbus':   'https://www.flixbus.fr/',
+  '🚍 BlaBlaBus': 'https://www.blablacar.fr/bus/',
+  '🚗 Covoit':    'https://www.blablacar.fr/',
+  '🚕 Taxi':      'https://www.uber.com/fr/fr/',
+  '🚕 VTC':       'https://www.uber.com/fr/fr/',
+  '✈️ Avion':     'https://www.skyscanner.fr/',
+};
+
+// ============================================================
+// ALGORITHME DE SCORING — cœur de Glyd
+// Score = Temps × 40% + Prix × 30% + Correspondances × 15% + Confort × 15%
+// ============================================================
+function normalize(value, min, max, lowerIsBetter = true) {
+  if (max === min) return 100;
+  const ratio = (value - min) / (max - min);
+  return lowerIsBetter ? (1 - ratio) * 100 : ratio * 100;
+}
+
+function scoreJourney(j, all) {
+  const prices    = all.map(x => x.priceEUR);
+  const durations = all.map(x => x.durationMin);
+  const transfers = all.map(x => x.transfers);
+
+  const timeScore     = normalize(j.durationMin, Math.min(...durations), Math.max(...durations), true);
+  const priceScore    = normalize(j.priceEUR,    Math.min(...prices),    Math.max(...prices),    true);
+  const transferScore = normalize(j.transfers,   Math.min(...transfers), Math.max(...transfers), true);
+  const comfortScore  = (j.comfort / 5) * 100;
+
+  return Math.round(timeScore * 0.40 + priceScore * 0.30 + transferScore * 0.15 + comfortScore * 0.15);
+}
+
+function formatDuration(min) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return `${h}h${m.toString().padStart(2, '0')}`;
+}
+
+function formatDateFR(isoDate) {
+  if (!isoDate) return '';
+  const d = new Date(isoDate);
+  return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+// ============================================================
+// FILTRAGE & RENDU DES RÉSULTATS
+// ============================================================
+let currentJourneys = [];
+
+function searchJourneys() {
+  const from = document.getElementById('from').value.trim();
+  const to   = document.getElementById('to').value.trim();
+  const date = document.getElementById('date').value;
+  const time = document.getElementById('time').value;
+
+  // Filtrage souple : insensible à la casse + match partiel
+  currentJourneys = allJourneys.filter(j =>
+    j.from.toLowerCase().includes(from.toLowerCase()) &&
+    j.to.toLowerCase().includes(to.toLowerCase())
+  );
+
+  document.getElementById('result-route').textContent = `${from} → ${to}`;
+  const dateLabel = formatDateFR(date) || 'Date non précisée';
+  document.getElementById('result-meta').textContent = `${dateLabel} · après ${time || '14:00'}`;
+
+  renderResults(currentPriority);
+  showScreen('screen-results');
+}
+
+function renderResults(priority = 'smart') {
+  const list   = document.getElementById('results-list');
+  const empty  = document.getElementById('no-results');
+
+  if (currentJourneys.length === 0) {
+    list.innerHTML = '';
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+
+  const scored = currentJourneys.map(j => ({ ...j, score: scoreJourney(j, currentJourneys) }));
+  let sorted;
+  if      (priority === 'cheap') sorted = [...scored].sort((a, b) => a.priceEUR    - b.priceEUR);
+  else if (priority === 'fast')  sorted = [...scored].sort((a, b) => a.durationMin - b.durationMin);
+  else                            sorted = [...scored].sort((a, b) => b.score       - a.score);
+
+  list.innerHTML = sorted.map((j, i) => {
+    const isHighlight = i === 0;
+    const badge       = priority === 'cheap' ? '💸 Cheap' : priority === 'fast' ? '⚡ Fast' : '🧠 Smart';
+    const badgeClass  = priority === 'cheap' ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300'
+                      : priority === 'fast'  ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                                              : 'bg-smart text-white';
+    const cardClass   = isHighlight && priority === 'smart'
+                      ? 'border-2 border-smart bg-gradient-to-br from-violet-50 to-white dark:from-smart/20 dark:to-dk-card'
+                      : 'bg-white dark:bg-dk-card border border-transparent dark:border-dk-line';
+
+    // Encode journey for onclick (premier mode → URL partenaire)
+    const journeyKey = encodeURIComponent(j.modes[0]);
+
+    return `
+      <div onclick="bookJourney('${journeyKey}')" class="${cardClass} rounded-2xl p-4 shadow-sm card-hover cursor-pointer">
+        <div class="flex justify-between items-center mb-2">
+          <span class="${badgeClass} text-[10px] font-extrabold uppercase tracking-wider px-2 py-1 rounded-full">
+            ${isHighlight ? badge + ' · recommandé' : badge}
+          </span>
+          <span class="text-lg font-extrabold">${j.priceEUR} €</span>
+        </div>
+        <div class="flex items-center gap-1.5 text-xs text-gray-600 dark:text-dk-mute my-2 flex-wrap">
+          ${j.modes.map((m, idx) => `
+            <span class="bg-soft dark:bg-dk-bg px-2 py-1 rounded-md font-bold text-ink dark:text-dk-text">${m}</span>
+            ${idx < j.modes.length - 1 ? '<span class="text-gray-400">→</span>' : ''}
+          `).join('')}
+        </div>
+        <div class="flex gap-3 text-[11px] text-gray-500 dark:text-dk-mute mt-2">
+          <span>⏱ <strong class="text-ink dark:text-dk-text">${formatDuration(j.durationMin)}</strong></span>
+          <span>↪ <strong class="text-ink dark:text-dk-text">${j.transfers} corresp.</strong></span>
+          <span>★ <strong class="text-ink dark:text-dk-text">Confort ${j.comfort}/5</strong></span>
+        </div>
+        ${isHighlight && priority === 'smart' ? `
+          <div class="flex gap-2 mt-3 pt-3 border-t border-dashed border-line dark:border-dk-line">
+            <div class="flex-1 text-center"><div class="text-sm font-extrabold text-smart">${j.score}</div><div class="text-[9px] uppercase text-gray-500 dark:text-dk-mute mt-0.5 font-semibold">Score</div></div>
+            <div class="flex-1 text-center"><div class="text-sm font-extrabold text-smart">⏱</div><div class="text-[9px] uppercase text-gray-500 dark:text-dk-mute mt-0.5 font-semibold">Temps</div></div>
+            <div class="flex-1 text-center"><div class="text-sm font-extrabold text-smart">€</div><div class="text-[9px] uppercase text-gray-500 dark:text-dk-mute mt-0.5 font-semibold">Prix</div></div>
+            <div class="flex-1 text-center"><div class="text-sm font-extrabold text-smart">★</div><div class="text-[9px] uppercase text-gray-500 dark:text-dk-mute mt-0.5 font-semibold">Confort</div></div>
+          </div>
+        ` : ''}
+        <div class="text-[10px] text-gray-400 dark:text-dk-mute mt-2 text-right">Tap pour réserver →</div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ============================================================
+// REDIRECTION VERS LES PARTENAIRES
+// ============================================================
+function bookJourney(modeKey) {
+  const mode = decodeURIComponent(modeKey);
+  const url = partnerUrls[mode];
+  if (url) {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  } else {
+    alert(`Pas encore de partenaire pour : ${mode}`);
+  }
+}
+
+// ============================================================
+// NAVIGATION ENTRE ÉCRANS + animation
+// ============================================================
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => {
+    s.classList.add('hidden-screen');
+    s.classList.remove('anim-in');
+  });
+  const target = document.getElementById(id);
+  target.classList.remove('hidden-screen');
+  // Trigger animation
+  requestAnimationFrame(() => target.classList.add('anim-in'));
+  window.scrollTo(0, 0);
+  updateBottomNav(id);
+}
+
+function updateBottomNav(screenId) {
+  const homeIds = ['screen-home', 'screen-search', 'screen-results'];
+  const isHome  = homeIds.includes(screenId);
+  document.getElementById('nav-home').className =
+    `flex-1 py-3 flex flex-col items-center gap-0.5 ${isHome ? 'text-primary' : 'text-gray-400 dark:text-dk-mute'}`;
+  document.getElementById('nav-profile').className =
+    `flex-1 py-3 flex flex-col items-center gap-0.5 ${!isHome ? 'text-primary' : 'text-gray-400 dark:text-dk-mute'}`;
+}
+
+function goToHome()    { showScreen('screen-home'); }
+function goToSearch()  { showScreen('screen-search'); }
+function goToProfile() { showScreen('screen-profile'); }
+
+function quickSearch(from, to) {
+  document.getElementById('from').value = from;
+  document.getElementById('to').value   = to;
+  goToSearch();
+}
+
+// ============================================================
+// PRIORITÉ & FILTRES
+// ============================================================
+let currentPriority = 'smart';
+
+function setPriority(p) {
+  currentPriority = p;
+  document.querySelectorAll('.priority-chip').forEach(b => {
+    b.className = b.dataset.priority === p
+      ? 'priority-chip py-2 px-4 rounded-full bg-ink dark:bg-primary text-white text-xs font-semibold'
+      : 'priority-chip py-2 px-4 rounded-full bg-white dark:bg-dk-card border border-line dark:border-dk-line text-xs font-semibold';
+  });
+}
+
+function setTab(p) {
+  currentPriority = p;
+  document.querySelectorAll('.filter-tab').forEach(b => {
+    b.className = b.dataset.tab === p
+      ? 'filter-tab flex-1 py-2 text-xs font-bold rounded-lg bg-ink dark:bg-primary text-white'
+      : 'filter-tab flex-1 py-2 text-xs font-bold rounded-lg bg-white dark:bg-dk-card border border-line dark:border-dk-line';
+  });
+  renderResults(p);
+}
+
+// ============================================================
+// DARK MODE TOGGLE (persistant via localStorage)
+// ============================================================
+function toggleDarkMode() {
+  const isDark = document.documentElement.classList.toggle('dark');
+  localStorage.setItem('glyd-theme', isDark ? 'dark' : 'light');
+  document.getElementById('dark-icon').textContent = isDark ? '☀️' : '🌙';
+}
+
+// Initialise dark mode au chargement (préf utilisateur ou OS)
+(function initDarkMode() {
+  const stored = localStorage.getItem('glyd-theme');
+  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  if (stored === 'dark' || (!stored && prefersDark)) {
+    document.documentElement.classList.add('dark');
+    document.getElementById('dark-icon').textContent = '☀️';
+  }
+})();
+
+// ============================================================
+// INIT
+// ============================================================
+// ============================================================
+// AUTOCOMPLÉTION VILLES — API officielle data.gouv.fr (gratuite, sans clé)
+// Doc: https://adresse.data.gouv.fr/api-doc/adresse
+// ============================================================
+const acTimers = {};
+
+async function fetchFrenchCities(query) {
+  if (!query || query.length < 2) return [];
+  try {
+    const url = `https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(query)}&type=municipality&limit=5`;
+    const r = await fetch(url);
+    if (!r.ok) return [];
+    const data = await r.json();
+    return data.features.map(f => ({
+      name: f.properties.name,
+      context: f.properties.context || '',
+    }));
+  } catch (e) {
+    console.warn('API adresse.data.gouv.fr indisponible:', e);
+    return [];
+  }
+}
+
+function setupAutocomplete(inputId, listId) {
+  const input = document.getElementById(inputId);
+  const list = document.getElementById(listId);
+
+  input.addEventListener('input', (e) => {
+    const query = e.target.value.trim();
+    clearTimeout(acTimers[inputId]);
+    acTimers[inputId] = setTimeout(async () => {
+      if (query.length < 2) { list.classList.add('hidden'); return; }
+      const cities = await fetchFrenchCities(query);
+      if (!cities.length) { list.classList.add('hidden'); return; }
+      list.innerHTML = cities.map(c => `
+        <div class="autocomplete-item" onmousedown="pickCity('${inputId}', '${listId}', ${JSON.stringify(c.name).replace(/"/g, '&quot;')})">
+          <div>${c.name}</div>
+          <div class="ctx">${c.context}</div>
+        </div>
+      `).join('');
+      list.classList.remove('hidden');
+    }, 220); // debounce
+  });
+
+  // Cache la liste si l'input perd le focus (sauf si on clique dessus)
+  input.addEventListener('blur', () => setTimeout(() => list.classList.add('hidden'), 150));
+  input.addEventListener('focus', () => {
+    if (input.value.trim().length >= 2 && list.innerHTML) list.classList.remove('hidden');
+  });
+}
+
+function pickCity(inputId, listId, name) {
+  document.getElementById(inputId).value = name;
+  document.getElementById(listId).classList.add('hidden');
+}
+
+setupAutocomplete('from', 'from-suggestions');
+setupAutocomplete('to',   'to-suggestions');
+
+// Date par défaut : aujourd'hui
+document.getElementById('date').valueAsDate = new Date();
+// Premier rendu
+renderResults('smart');
+updateBottomNav('screen-home');
+
+</script>
+</body>
+</html>
